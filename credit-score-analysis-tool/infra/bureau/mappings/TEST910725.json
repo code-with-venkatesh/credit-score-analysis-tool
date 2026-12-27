@@ -1,0 +1,8 @@
+{
+  "request": { "method": "GET", "urlPath": "/reports/TEST910725" },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "body": "{ \"records\": [ { \"type\": \"MISSED_PAYMENT\", \"amount\": 900.00, \"date\": \"{{now offset='-5 months' format='yyyy-MM-dd'}}\" }, { \"type\": \"MISSED_PAYMENT\", \"amount\": 900.00, \"date\": \"{{now offset='-14 months' format='yyyy-MM-dd'}}\" } ] }"
+  }
+}

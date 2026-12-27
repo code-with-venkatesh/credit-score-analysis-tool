@@ -1,0 +1,184 @@
+# Start everything:  docker compose up --build --wait
+# Stop everything:   docker compose down -v
+services:
+
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_USER: nordhamn
+      MYSQL_PASSWORD: nordhamn
+    volumes:
+      - ./infra/mysql/databases.sql:/docker-entrypoint-initdb.d/databases.sql:ro
+    healthcheck:
+      test: ["CMD", "mysql", "-h127.0.0.1", "-unordhamn", "-pnordhamn", "-e", "use report_db"]
+      interval: 5s
+      retries: 30
+
+  redis:
+    image: redis:8-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+
+  kafka:
+    image: apache/kafka:4.1.1
+    volumes:
+      - ./infra/kafka:/scripts:ro
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --list"]
+      interval: 10s
+      timeout: 10s
+      retries: 15
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_LISTENERS: INTERNAL://:19092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:19092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+
+  # plays the credit bureau, which is a third party system
+  credit-bureau:
+    image: wiremock/wiremock:3.13.2
+    command: ["--global-response-templating"]
+    ports:
+      - "8090:8080"
+    volumes:
+      - ./infra/bureau/mappings:/home/wiremock/mappings:ro
+
+  # catches all emails, open http://localhost:8025
+  mail:
+    image: axllent/mailpit:latest
+    ports:
+      - "8025:8025"
+
+  user-service:
+    build:
+      context: .
+      args:
+        SERVICE: user-service
+    healthcheck:
+      test: ["CMD", "bash", "-c", "</dev/tcp/localhost/8081"]
+      interval: 5s
+      start_period: 60s
+      retries: 30
+    ports:
+      - "8081:8081"
+    environment:
+      JAVA_TOOL_OPTIONS: -Xmx256m
+      MYSQL_HOST: mysql
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  data-collection-service:
+    build:
+      context: .
+      args:
+        SERVICE: data-collection-service
+    healthcheck:
+      test: ["CMD", "bash", "-c", "</dev/tcp/localhost/8082"]
+      interval: 5s
+      start_period: 60s
+      retries: 30
+    ports:
+      - "8082:8082"
+    environment:
+      JAVA_TOOL_OPTIONS: -Xmx256m
+      MYSQL_HOST: mysql
+      KAFKA_SERVERS: kafka:19092
+      USER_SERVICE_URL: http://user-service:8081
+      BUREAU_URL: http://credit-bureau:8080
+    depends_on:
+      mysql:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      credit-bureau:
+        condition: service_started
+
+  credit-scoring-service:
+    build:
+      context: .
+      args:
+        SERVICE: credit-scoring-service
+    healthcheck:
+      test: ["CMD", "bash", "-c", "</dev/tcp/localhost/8083"]
+      interval: 5s
+      start_period: 60s
+      retries: 30
+    ports:
+      - "8083:8083"
+    environment:
+      JAVA_TOOL_OPTIONS: -Xmx256m
+      MYSQL_HOST: mysql
+      REDIS_HOST: redis
+      KAFKA_SERVERS: kafka:19092
+      USER_SERVICE_URL: http://user-service:8081
+    depends_on:
+      mysql:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  report-service:
+    build:
+      context: .
+      args:
+        SERVICE: report-service
+    healthcheck:
+      test: ["CMD", "bash", "-c", "</dev/tcp/localhost/8084"]
+      interval: 5s
+      start_period: 60s
+      retries: 30
+    ports:
+      - "8084:8084"
+    environment:
+      JAVA_TOOL_OPTIONS: -Xmx256m
+      MYSQL_HOST: mysql
+      MAIL_HOST: mail
+      KAFKA_SERVERS: kafka:19092
+      USER_SERVICE_URL: http://user-service:8081
+    depends_on:
+      mysql:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      mail:
+        condition: service_started
+
+  api-gateway:
+    build:
+      context: .
+      args:
+        SERVICE: api-gateway
+    healthcheck:
+      test: ["CMD", "bash", "-c", "</dev/tcp/localhost/8080"]
+      interval: 5s
+      start_period: 60s
+      retries: 30
+    ports:
+      - "8080:8080"
+    environment:
+      JAVA_TOOL_OPTIONS: -Xmx256m
+      USER_SERVICE_URL: http://user-service:8081
+      DATA_SERVICE_URL: http://data-collection-service:8082
+      SCORING_SERVICE_URL: http://credit-scoring-service:8083
+      REPORT_SERVICE_URL: http://report-service:8084
+    depends_on:
+      user-service:
+        condition: service_healthy
+      data-collection-service:
+        condition: service_healthy
+      credit-scoring-service:
+        condition: service_healthy
+      report-service:
+        condition: service_healthy

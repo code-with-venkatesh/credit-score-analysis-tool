@@ -1,0 +1,46 @@
+### Open this file in IntelliJ IDEA or VS Code (REST Client) and run the requests from top to bottom.
+
+### 1. Login as an officer
+# @name login
+POST http://localhost:8080/api/auth/login
+Content-Type: application/json
+
+{ "email": "anna@nordhamn.example", "password": "Officer@123" }
+
+### Paste the token from the answer here
+@token = paste-the-token-here
+
+### 2. See the customers
+GET http://localhost:8080/api/customers
+Authorization: Bearer {{token}}
+
+### 3. Start a credit check for customer 2 (Sara)
+POST http://localhost:8080/api/customers/2/credit-check
+Authorization: Bearer {{token}}
+
+### 4. Read the score, it is ready after 2 or 3 seconds
+GET http://localhost:8080/api/scores/2
+Authorization: Bearer {{token}}
+
+### 5. Read all old scores of the customer
+GET http://localhost:8080/api/scores/2/history
+Authorization: Bearer {{token}}
+
+### 6. Read the report. The email is on http://localhost:8025
+GET http://localhost:8080/api/reports/2/latest
+Authorization: Bearer {{token}}
+
+### 7. Only a manager can see this list. With the token of an officer you get 403.
+### Login with maja@nordhamn.example and Manager@123 to see it.
+GET http://localhost:8080/api/reports?band=HIGH
+Authorization: Bearer {{token}}
+
+### Make the credit bureau slow (10 seconds)
+POST http://localhost:8090/__admin/settings
+
+{ "fixedDelay": 10000 }
+
+### Make the credit bureau fast again
+POST http://localhost:8090/__admin/settings
+
+{ "fixedDelay": 0 }

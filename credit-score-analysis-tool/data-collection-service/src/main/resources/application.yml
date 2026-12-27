@@ -1,0 +1,52 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: data-collection-service
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:3306/customer_db
+    username: ${MYSQL_USER:nordhamn}
+    password: ${MYSQL_PASSWORD:nordhamn}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate          # Flyway makes the tables, Hibernate only checks them
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${USER_SERVICE_URL:http://localhost:8081}/oauth2/jwks
+  kafka:
+    bootstrap-servers: ${KAFKA_SERVERS:localhost:9092}
+    producer:
+      acks: all                   # wait until all in-sync copies have the message
+      properties:
+        delivery.timeout.ms: 5000
+        request.timeout.ms: 3000
+        max.block.ms: 3000
+  cloud:
+    circuitbreaker:
+      resilience4j:
+        disable-time-limiter: true   # the HTTP client has its own timeout
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      bureau:
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 20s
+        permitted-number-of-calls-in-half-open-state: 2
+
+bureau:
+  url: ${BUREAU_URL:http://localhost:8090}
+  connect-timeout: 1s
+  read-timeout: 2s
+
+outbox:
+  publish-every: 1000             # milliseconds

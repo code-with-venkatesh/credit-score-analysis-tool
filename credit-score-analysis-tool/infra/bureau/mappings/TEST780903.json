@@ -1,0 +1,8 @@
+{
+  "request": { "method": "GET", "urlPath": "/reports/TEST780903" },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "body": "{ \"records\": [ { \"type\": \"LOAN_EMI\", \"amount\": 4000.00, \"date\": \"{{now offset='-1 months' format='yyyy-MM-dd'}}\" }, { \"type\": \"LOAN_EMI\", \"amount\": 4000.00, \"date\": \"{{now offset='-2 months' format='yyyy-MM-dd'}}\" }, { \"type\": \"MISSED_PAYMENT\", \"amount\": 4000.00, \"date\": \"{{now offset='-3 months' format='yyyy-MM-dd'}}\" }, { \"type\": \"MISSED_PAYMENT\", \"amount\": 4000.00, \"date\": \"{{now offset='-4 months' format='yyyy-MM-dd'}}\" }, { \"type\": \"MISSED_PAYMENT\", \"amount\": 4000.00, \"date\": \"{{now offset='-7 months' format='yyyy-MM-dd'}}\" } ] }"
+  }
+}

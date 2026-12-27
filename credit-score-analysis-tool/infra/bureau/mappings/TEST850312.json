@@ -1,0 +1,8 @@
+{
+  "request": { "method": "GET", "urlPath": "/reports/TEST850312" },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "body": "{ \"records\": [  ] }"
+  }
+}

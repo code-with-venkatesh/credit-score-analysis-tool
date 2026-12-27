@@ -1,0 +1,41 @@
+server:
+  port: 8083
+
+spring:
+  application:
+    name: credit-scoring-service
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:3306/score_db
+    username: ${MYSQL_USER:nordhamn}
+    password: ${MYSQL_PASSWORD:nordhamn}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate          # Flyway makes the tables, Hibernate only checks them
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${USER_SERVICE_URL:http://localhost:8081}/oauth2/jwks
+  kafka:
+    bootstrap-servers: ${KAFKA_SERVERS:localhost:9092}
+    consumer:
+      group-id: credit-scoring-service
+      auto-offset-reset: earliest
+    producer:
+      acks: all
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      timeout: 500ms
+      connect-timeout: 500ms
+  cache:
+    type: redis
+
+management:
+  health:
+    redis:
+      enabled: false              # without Redis we still work, only slower
